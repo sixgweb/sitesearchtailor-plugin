@@ -13,7 +13,7 @@ use Offline\SiteSearch\Classes\Providers\TailorResultsProvider as TailorResultsP
 
 class TailorResultsProvider extends TailorResultsProviderBase
 {
-    public function searchREMOVED()
+    public function search()
     {
         if (!$this->isEnabled()) {
             return $this;
@@ -39,6 +39,18 @@ class TailorResultsProvider extends TailorResultsProviderBase
             $fields['title'] = [];
 
             $searchFields = $section->siteSearch['searchFields'] ?? [];
+            foreach ($searchFields as $key => $field) {
+                if (strpos($field, '.') !== false) {
+                    $parts = explode('.', $field);
+                    $index = array_shift($parts);
+                    $searchFields[$index] = $parts;
+                } else {
+                    $searchFields[$field] = $field;
+                }
+
+                unset($searchFields[$key]);
+            }
+
             $resultFields = $section->siteSearch['resultFields'] ?? [];
 
             // If no field matched, we want to return no results.
@@ -48,13 +60,23 @@ class TailorResultsProvider extends TailorResultsProviderBase
                 ->applyPublishedStatus()
                 ->where(function ($q) use ($fields, $searchFields, &$hasMatchingField) {
                     foreach ($fields as $field => $_) {
-                        if (!in_array($field, $searchFields, true)) {
+
+                        if (!in_array($field, $searchFields, true) && !array_key_exists($field, $searchFields)) {
                             continue;
                         }
 
                         $hasMatchingField = true;
 
-                        $q->orWhere($field, 'like', "%{$this->query}%");
+                        //$q->orWhere($field, 'like', "%{$this->query}%");
+                        if (is_array($searchFields[$field])) {
+                            foreach ($searchFields[$field] as $relationField) {
+                                $q->orWhereHas($field, function ($q) use ($relationField) {
+                                    $q->whereRaw("LOWER(content_value->'$.{$relationField}') like ?", ["%" . strtolower($this->query) . "%"]);
+                                });
+                            }
+                        } else {
+                            $q->orWhere($field, 'like', "%{$this->query}%");
+                        }
                     }
                 })
                 ->when(!$hasMatchingField, fn($q) => $q->whereRaw("1 = 0"))
@@ -125,7 +147,7 @@ class TailorResultsProvider extends TailorResultsProviderBase
         return $this;
     }
 
-    public function search()
+    public function searchRemoved()
     {
         if (!class_exists('System') || version_compare(System::VERSION, '3', '<')) {
             return $this;
@@ -178,6 +200,7 @@ class TailorResultsProvider extends TailorResultsProviderBase
                             continue;
                         }
                         if (strpos($field, '.') !== false) {
+                            exit('here');
                             $q->orWhereHas(str_after($field, '.'), function ($q) use ($field) {
                                 $q->where('content_value', 'like', "%{$this->query}%");
                             });
