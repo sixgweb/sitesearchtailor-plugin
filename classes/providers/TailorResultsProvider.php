@@ -16,7 +16,7 @@ class TailorResultsProvider extends TailorResultsProviderBase
     public function search()
     {
         if (!$this->isEnabled()) {
-            return $this;
+            //return $this;
         }
 
         if (!class_exists('System') || version_compare(System::VERSION, '3', '<')) {
