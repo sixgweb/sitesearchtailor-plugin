@@ -105,12 +105,26 @@ class TailorResultsProvider extends TailorResultsProviderBase
 
                     $resultFieldTitle = array_get($resultFields, 'title', 'title');
                     $resultFieldText = array_get($resultFields, 'text', '');
+                    $resultFieldUrl = array_get($resultFields, 'url', '');
 
                     $title = $item->{$resultFieldTitle};
                     $text = '';
+                    $url = $resultFieldUrl ? $item->{$resultFieldUrl} : $url;
 
                     if ($resultFieldText) {
-                        $text = $item->{$resultFieldText};
+                        if (is_array($resultFieldText)) {
+                            foreach ($resultFieldText as $field) {
+                                $parts = explode('.', $field);
+                                if (count($parts) > 1) {
+                                    $relation = array_shift($parts);
+                                    $text .= implode(' ', $item->{$relation}->lists($parts[0]));
+                                } else {
+                                    $text .= $item->{$parts[0]} . ' ';
+                                }
+                            }
+                        } else {
+                            $text = $item->{$resultFieldText};
+                        }
                     }
 
                     $relevance = mb_stripos($title, $this->query) !== false ? 2 : 1;
